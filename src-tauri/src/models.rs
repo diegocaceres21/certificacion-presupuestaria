@@ -788,3 +788,17 @@ pub struct SyncConflict {
     pub server_version: serde_json::Value,
     pub message: String,
 }
+
+/// One row per (certificación vigente, cuenta contable) for the date-range export
+#[derive(Debug, Serialize, FromRow)]
+pub struct CertificacionVigenteExport {
+    pub nro_certificacion: i32,
+    pub anio_certificacion: i32,
+    pub fecha_certificacion: String,
+    pub concepto: String,
+    pub unidad_codigo: i32,
+    pub unidad_nombre: String,
+    pub cuenta_codigo: String,
+    pub cuenta_nombre: String,
+    pub monto: String,
+}

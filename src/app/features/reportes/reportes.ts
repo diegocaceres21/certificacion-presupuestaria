@@ -85,6 +85,16 @@ type ModalKind = 'unidad' | 'cuenta' | null;
               <button type="button" class="btn btn-secondary btn-sm" (click)="limpiarFiltros()">
                 Limpiar filtros
               </button>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                (click)="exportarVigentes()"
+                [disabled]="exportandoVigentes()"
+                title="Exporta las certificaciones vigentes entre Fecha desde y Fecha hasta"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Certificaciones vigentes (Excel)
+              </button>
               @if (loading()) {
                 <span class="filter-loading" aria-live="polite" aria-label="Cargando reporte">
                   <span class="btn-spinner" aria-hidden="true"></span>
@@ -520,6 +530,7 @@ export class Reportes implements OnInit {
 
   protected readonly reporte = signal<ReporteCompleto | null>(null);
   protected readonly loading = signal(false);
+  protected readonly exportandoVigentes = signal(false);
   protected readonly expandedCuentaIds = signal<Set<string>>(new Set());
 
   // Modal state
@@ -718,6 +729,53 @@ export class Reportes implements OnInit {
   }
 
   // -- Per-table Excel exports --------------------------------
+
+  protected async exportarVigentes(): Promise<void> {
+    const { fecha_desde, fecha_hasta } = this.filtros.getRawValue();
+    if (!fecha_desde || !fecha_hasta) {
+      this.toast.error('Seleccione Fecha desde y Fecha hasta para exportar las certificaciones vigentes');
+      return;
+    }
+    if (fecha_desde > fecha_hasta) {
+      this.toast.error('Fecha desde no puede ser posterior a Fecha hasta');
+      return;
+    }
+    this.exportandoVigentes.set(true);
+    try {
+      const rows = await this.reporteSvc.certificacionesVigentes(fecha_desde, fecha_hasta);
+      if (rows.length === 0) {
+        this.toast.error('No hay certificaciones vigentes en el rango seleccionado');
+        return;
+      }
+      const XLSX = await import('xlsx');
+      const data = rows.map(r => ({
+        'Nro. Certificación': `${r.nro_certificacion}/${r.anio_certificacion}`,
+        Fecha: r.fecha_certificacion,
+        Concepto: r.concepto,
+        'Unidad Organizacional': `${r.unidad_codigo} - ${r.unidad_nombre}`,
+        'Cuenta Contable': `${r.cuenta_codigo} - ${r.cuenta_nombre}`,
+        'Monto (Bs)': Number(r.monto) || 0,
+      }));
+      const total = data.reduce((s, d) => s + d['Monto (Bs)'], 0);
+      data.push({
+        'Nro. Certificación': '',
+        Fecha: '',
+        Concepto: '',
+        'Unidad Organizacional': '',
+        'Cuenta Contable': 'TOTAL',
+        'Monto (Bs)': Math.round(total * 100) / 100,
+      });
+      const ws = XLSX.utils.json_to_sheet(data);
+      ws['!cols'] = [{ wch: 18 }, { wch: 12 }, { wch: 60 }, { wch: 40 }, { wch: 45 }, { wch: 16 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Certificaciones vigentes');
+      await this.saveXlsx(wb, `certificaciones_vigentes_${fecha_desde}_${fecha_hasta}.xlsx`);
+    } catch (err) {
+      this.toast.error(`Error al exportar: ${String(err)}`);
+    } finally {
+      this.exportandoVigentes.set(false);
+    }
+  }
 
   protected async exportarTablaUnidad(): Promise<void> {
     const r = this.reporte();

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { AuthService } from './auth.service';
-import { ReporteCompleto, FiltrosReporte, DetalleUnidadPorCuenta, DetalleCuentaPorUnidad } from '../models';
+import { ReporteCompleto, FiltrosReporte, DetalleUnidadPorCuenta, DetalleCuentaPorUnidad, CertificacionVigenteExport } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class ReporteService {
@@ -27,6 +27,14 @@ export class ReporteService {
       token: this.auth.getToken(),
       idCuenta,
       filtros: filtros ?? null,
+    });
+  }
+
+  async certificacionesVigentes(fechaDesde: string, fechaHasta: string): Promise<CertificacionVigenteExport[]> {
+    return invoke<CertificacionVigenteExport[]>('reporte_certificaciones_vigentes', {
+      token: this.auth.getToken(),
+      fechaDesde,
+      fechaHasta,
     });
   }
 }

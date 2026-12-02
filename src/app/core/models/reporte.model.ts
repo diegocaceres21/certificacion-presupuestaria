@@ -65,3 +65,15 @@ export interface DetalleCuentaPorUnidad {
   total_certificaciones: number;
   monto_total: string | null;
 }
+
+export interface CertificacionVigenteExport {
+  nro_certificacion: number;
+  anio_certificacion: number;
+  fecha_certificacion: string;
+  concepto: string;
+  unidad_codigo: number;
+  unidad_nombre: string;
+  cuenta_codigo: string;
+  cuenta_nombre: string;
+  monto: string;
+}

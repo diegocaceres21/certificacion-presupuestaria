@@ -218,3 +218,38 @@ pub async fn reporte_detalle_cuenta(
         .await
         .map_err(|e| format!("Error obteniendo detalle cuenta: {}", e))
 }
+
+/// Lists certificaciones vigentes (not anuladas) between two dates (inclusive),
+/// one row per cuenta contable. Legacy certificaciones without detalle rows
+/// fall back to their main cuenta and monto_total.
+#[tauri::command]
+pub async fn reporte_certificaciones_vigentes(
+    pool: State<'_, SqlitePool>,
+    token: String,
+    fecha_desde: String,
+    fecha_hasta: String,
+) -> Result<Vec<CertificacionVigenteExport>, String> {
+    let _claims = auth::validate_token(&token)
+        .map_err(|e| format!("Token inválido: {}", e))?;
+
+    sqlx::query_as::<_, CertificacionVigenteExport>(
+        "SELECT c.nro_certificacion, c.anio_certificacion,
+                DATE(c.fecha_certificacion) as fecha_certificacion, c.concepto,
+                uo.codigo as unidad_codigo, uo.unidad as unidad_nombre,
+                cc.codigo as cuenta_codigo, cc.cuenta as cuenta_nombre,
+                CAST(COALESCE(d.monto, c.monto_total) AS TEXT) as monto
+         FROM certificacion c
+         INNER JOIN unidad_organizacional uo ON c.id_unidad = uo.id
+         LEFT JOIN certificacion_cuenta_detalle d ON d.id_certificacion = c.id
+         INNER JOIN cuenta_contable cc ON cc.id = COALESCE(d.id_cuenta_contable, c.id_cuenta_contable)
+         WHERE c.deleted_at IS NULL
+           AND DATE(c.fecha_certificacion) >= DATE(?)
+           AND DATE(c.fecha_certificacion) <= DATE(?)
+         ORDER BY c.fecha_certificacion, c.anio_certificacion, c.nro_certificacion, cc.codigo",
+    )
+    .bind(fecha_desde)
+    .bind(fecha_hasta)
+    .fetch_all(pool.inner())
+    .await
+    .map_err(|e| format!("Error obteniendo certificaciones vigentes: {}", e))
+}

@@ -141,6 +141,7 @@ pub fn run() {
             reportes::obtener_reporte,
             reportes::reporte_detalle_unidad,
             reportes::reporte_detalle_cuenta,
+            reportes::reporte_certificaciones_vigentes,
             reportes::save_file,
             // Sync
             sync_cmd::sync_now,
